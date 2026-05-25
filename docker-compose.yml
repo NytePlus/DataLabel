@@ -1,0 +1,65 @@
+version: "3.8"
+
+networks:
+  label_studio_network:
+    driver: bridge
+
+services:
+  label_studio:
+    container_name: label_studio
+    image: heartexlabs/label-studio:latest
+    init: true
+    restart: unless-stopped
+    ports:
+      - "8000:8080"
+    expose:
+      - "8080"
+    environment:
+      - LABEL_STUDIO_HOST=https://dlc.sjtu.edu.cn/label
+      - CSRF_TRUSTED_ORIGINS=https://dlc.sjtu.edu.cn
+      - LOCAL_FILES_SERVING_ENABLED=true
+      - LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT=/label-studio/files
+      - LABEL_STUDIO_USERNAME=nyte_plus@sjtu.edu.cn
+      - LABEL_STUDIO_PASSWORD=1135540486ppt
+    volumes:
+      - "./server/label_studio:/label-studio/data"
+      - "./output_audio:/label-studio/files:ro"
+    networks:
+      - label_studio_network
+
+  nemo_asr:
+    profiles:
+      - ignore # 暂时不启动
+    container_name: nemo_asr
+    image: heartexlabs/label-studio-ml-backend:nemoasr-master
+    init: true
+    build:
+      context: .
+      args:
+        TEST_ENV: ${TEST_ENV}
+    environment:
+      # specify these parameters if you want to use basic auth for the model server
+      - BASIC_AUTH_USER=wcc
+      - BASIC_AUTH_PASS=wcc1234
+      # set the log level for the model server
+      - LOG_LEVEL=DEBUG
+      # any other parameters that you want to pass to the model server
+      - ANY=PARAMETER
+      # specify the number of workers and threads for the model server
+      - WORKERS=1
+      - THREADS=8
+      # specify the model directory (likely you don't need to change this)
+      - MODEL_DIR=/data/models
+      # Specify the Label Studio URL and API key to access
+      # uploaded, local storage and cloud storage files.
+      # Do not use 'localhost' as it does not work within Docker containers.
+      # Use prefix 'http://' or 'https://' for the URL always.
+      # Determine the actual IP using 'ifconfig' (Linux/Mac) or 'ipconfig' (Windows).
+      - LABEL_STUDIO_URL=http://202.120.38.238:8080
+      - LABEL_STUDIO_API_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6ODA4MTEyNjUwNywiaWF0IjoxNzczOTI2NTA3LCJqdGkiOiIxYjgxNjQ2ZWQ5OWQ0OGJhYmI4NTRiMTBiODFmNTRlYyIsInVzZXJfaWQiOiIxIn0.7Deyyoc1Ce6hcLE1xUN4Vqd0RKqJy3iigZ7gSi5-zbE
+    ports:
+      - "9090:9090"
+    volumes:
+      - "./data/nemo_asr:/data"
+    networks:
+      - label_studio_network
